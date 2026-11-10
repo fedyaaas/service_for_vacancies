@@ -42,3 +42,11 @@ async def delete_skill(session: AsyncSession, skill: Skill) -> None:
     """Удаляет навык"""
     await session.delete(skill)
     await session.commit()
+
+
+async def get_skills_by_ids(session: AsyncSession, ids: list[int]) -> list[Skill]:
+    """Возвращает навыки по списку id"""
+    if not ids:
+        return []
+    result = await session.scalars(select(Skill).where(Skill.id.in_(ids)))
+    return list(result)

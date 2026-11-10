@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from app.core.database import SessionDep
-from app.routers import auth, departments, skills, users
+from app.routers import auth, departments, skills, users, vacancies
 
 app = FastAPI(
     title="Сервис вакансий",
@@ -13,6 +13,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(departments.router)
 app.include_router(skills.router)
+app.include_router(vacancies.router)
 
 
 @app.get("/", tags=["Служебное"])
