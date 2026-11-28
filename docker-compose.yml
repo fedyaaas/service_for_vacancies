@@ -20,7 +20,9 @@ services:
     container_name: vacancies_app
     environment:
       DATABASE_URL: postgresql+asyncpg://app:app@db:5432/vacancies
-      SECRET_KEY: ${SECRET_KEY:-change-me}
+      SECRET_KEY: ${SECRET_KEY:-change-me-to-a-long-random-secret-key}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
     ports:
       - "8000:8000"
     depends_on:

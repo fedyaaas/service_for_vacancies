@@ -51,3 +51,21 @@ async def set_role(session: AsyncSession, user: User, role: UserRole) -> User:
     await session.commit()
     await session.refresh(user)
     return user
+
+
+async def ensure_admin(
+    session: AsyncSession, email: str, password: str, full_name: str
+) -> User | None:
+    """Создает администратора, если пользователя с таким email еще нет"""
+    if await get_user_by_email(session, email):
+        return None
+    admin = User(
+        email=email.lower(),
+        hashed_password=hash_password(password),
+        full_name=full_name,
+        role=UserRole.ADMIN,
+    )
+    session.add(admin)
+    await session.commit()
+    await session.refresh(admin)
+    return admin
