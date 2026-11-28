@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: app
       POSTGRES_DB: vacancies
     ports:
-      - "5432:5432"
+      - "54329:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
