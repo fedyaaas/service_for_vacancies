@@ -19,11 +19,10 @@ os.environ.setdefault(
 )
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-0123456789abcdef")
 
-import app.models  # noqa: E402
-from app.core.config import settings  # noqa: E402
-from app.core.database import Base, get_session  # noqa: E402
-from app.main import app as fastapi_app  # noqa: E402
-from app.models import User, UserRole  # noqa: E402
+from app.core.config import settings
+from app.core.database import Base, get_session
+from app.main import app as fastapi_app
+from app.models import User, UserRole
 
 PASSWORD = "password123"
 TEST_DB_NAME = "vacancies_test"
