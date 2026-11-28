@@ -1,9 +1,18 @@
+import enum
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models import VacancyStatus
 from app.schemas.skill import SkillRead
+
+
+class VacancySort(enum.StrEnum):
+    """Варианты сортировки списка вакансий"""
+
+    NEWEST = "newest"
+    OLDEST = "oldest"
+    TITLE = "title"
 
 
 class VacancyCreate(BaseModel):

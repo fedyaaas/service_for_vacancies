@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Response, status
 
 from app.core.database import SessionDep
 from app.core.deps import CurrentUser, HRUser
+from app.core.pagination import PaginationDep
 from app.models import ApplicationStatus, VacancyStatus
 from app.schemas.application import (
     ApplicationCreate,
@@ -31,17 +32,29 @@ async def apply(data: ApplicationCreate, session: SessionDep, user: CurrentUser)
 
 
 @router.get("/my", response_model=list[ApplicationRead])
-async def my_applications(session: SessionDep, user: CurrentUser):
+async def my_applications(
+    session: SessionDep, user: CurrentUser, page: PaginationDep, response: Response
+):
     """Мои отклики"""
-    return await service.get_applications(session, user_id=user.id)
+    applications, total = await service.get_applications(session, page, user_id=user.id)
+    response.headers["X-Total-Count"] = str(total)
+    return applications
 
 
 @router.get("/", response_model=list[ApplicationRead])
 async def list_applications(
-    session: SessionDep, _: HRUser, vacancy_id: int | None = None
+    session: SessionDep,
+    _: HRUser,
+    page: PaginationDep,
+    response: Response,
+    vacancy_id: int | None = None,
 ):
     """Все отклики с фильтром по вакансии, только для HR и админа"""
-    return await service.get_applications(session, vacancy_id=vacancy_id)
+    applications, total = await service.get_applications(
+        session, page, vacancy_id=vacancy_id
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return applications
 
 
 @router.patch("/{application_id}/status", response_model=ApplicationRead)

@@ -1,9 +1,15 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.core.database import SessionDep
 from app.core.deps import CurrentUser, HRUser
+from app.core.pagination import PaginationDep
 from app.models import Skill, UserRole, VacancyStatus
-from app.schemas.vacancy import VacancyCreate, VacancyRead, VacancyUpdate
+from app.schemas.vacancy import (
+    VacancyCreate,
+    VacancyRead,
+    VacancySort,
+    VacancyUpdate,
+)
 from app.services import department as department_service
 from app.services import skill as skill_service
 from app.services import vacancy as service
@@ -29,13 +35,22 @@ async def load_skills(session: SessionDep, skill_ids: list[int]) -> list[Skill]:
 async def list_vacancies(
     session: SessionDep,
     user: CurrentUser,
+    page: PaginationDep,
+    response: Response,
     vacancy_status: VacancyStatus | None = None,
     department_id: int | None = None,
+    skill_id: int | None = None,
+    search: str | None = Query(default=None, min_length=1, max_length=100),
+    sort: VacancySort = VacancySort.NEWEST,
 ):
-    """Список вакансий, сотрудник видит только открытые"""
+    """Список вакансий с поиском и страницами, сотрудник видит только открытые"""
     if user.role == UserRole.EMPLOYEE:
         vacancy_status = VacancyStatus.OPEN
-    return await service.get_vacancies(session, vacancy_status, department_id)
+    vacancies, total = await service.get_vacancies(
+        session, page, vacancy_status, department_id, skill_id, search, sort
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return vacancies
 
 
 @router.get("/{vacancy_id}", response_model=VacancyRead)

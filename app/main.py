@@ -6,7 +6,15 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import SessionDep, async_session
-from app.routers import applications, auth, departments, skills, users, vacancies
+from app.routers import (
+    applications,
+    auth,
+    departments,
+    skills,
+    stats,
+    users,
+    vacancies,
+)
 from app.services import user as user_service
 
 
@@ -36,6 +44,7 @@ app.include_router(departments.router)
 app.include_router(skills.router)
 app.include_router(vacancies.router)
 app.include_router(applications.router)
+app.include_router(stats.router)
 
 
 @app.get("/", tags=["Служебное"])
