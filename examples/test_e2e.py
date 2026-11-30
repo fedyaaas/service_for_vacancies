@@ -99,6 +99,11 @@ def test_full_hiring_flow(http):
     assert created["status"] == "submitted"
     assert created["user_id"] == employee["id"]
 
+    # автор вакансии получает уведомление о новом отклике
+    notes = expect(http.get("/notifications/", headers=hr["headers"]), 200)
+    assert notes[0]["type"] == "new_application"
+    assert notes[0]["application_id"] == created["id"]
+
     # повторный отклик запрещен, чужой статус сотрудник менять не может
     expect(
         http.post("/applications/", json=application, headers=employee["headers"]), 409
@@ -125,9 +130,16 @@ def test_full_hiring_flow(http):
     expect(http.patch(status_url, json=accepted, headers=hr["headers"]), 200)
     expect(http.patch(status_url, json=review, headers=hr["headers"]), 409)
 
-    # сотрудник видит итоговый статус в своих откликах
+    # сотрудник видит итоговый статус в своих откликах и получает уведомление
     mine = expect(http.get("/applications/my", headers=employee["headers"]), 200)
     assert [item["status"] for item in mine] == ["accepted"]
+    notes = expect(http.get("/notifications/", headers=employee["headers"]), 200)
+    assert notes[0]["type"] == "status_changed"
+    assert "принят" in notes[0]["text"]
+
+    # HR видит сводную статистику
+    stats = expect(http.get("/stats/", headers=hr["headers"]), 200)
+    assert stats["applications_by_status"]["accepted"] >= 1
 
     # после закрытия вакансии новые отклики не принимаются
     closed = {"status": "closed"}

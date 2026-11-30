@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
@@ -21,11 +22,13 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-0123456789abcdef
 
 from app.core.config import settings
 from app.core.database import Base, get_session
+from app.core.redis import get_redis
 from app.main import app as fastapi_app
 from app.models import User, UserRole
 
 PASSWORD = "password123"
 TEST_DB_NAME = "vacancies_test"
+TEST_REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:63790/1")
 TEST_URL = make_url(settings.database_url).set(database=TEST_DB_NAME)
 
 
@@ -90,6 +93,17 @@ async def client(session_factory: async_sessionmaker) -> AsyncIterator[AsyncClie
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture
+async def redis_client(client: AsyncClient) -> AsyncIterator[Redis]:
+    """Клиент тестового Redis, подключенный к приложению"""
+    redis = Redis.from_url(TEST_REDIS_URL, decode_responses=True)
+    await redis.flushdb()
+    fastapi_app.dependency_overrides[get_redis] = lambda: redis
+    yield redis
+    await redis.flushdb()
+    await redis.aclose()
 
 
 @pytest.fixture

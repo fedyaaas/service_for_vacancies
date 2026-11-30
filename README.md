@@ -6,7 +6,7 @@
 
 ## Технологии
 
-Python 3.14, FastAPI (все эндпоинты асинхронные), Pydantic, SQLAlchemy 2 (async) с драйвером asyncpg, Alembic, PostgreSQL 16, JWT-авторизация (PyJWT), хеширование паролей Argon2 (pwdlib), Pytest, Docker и Docker Compose, Uvicorn.
+Python 3.14, FastAPI (все эндпоинты асинхронные), Pydantic, SQLAlchemy 2 (async) с драйвером asyncpg, Alembic, PostgreSQL 16, Redis 7 (уведомления), JWT-авторизация (PyJWT), хеширование паролей Argon2 (pwdlib), Pytest, Docker и Docker Compose, Uvicorn.
 
 ## Быстрый запуск через Docker
 
@@ -18,13 +18,13 @@ cd service_for_vacancies
 docker compose up --build
 ```
 
-Одна команда поднимает PostgreSQL и приложение. При старте приложение само применяет миграции Alembic и создает таблицы, поэтому база разворачивается автоматически при первом запуске.
+Одна команда поднимает PostgreSQL, Redis и приложение. При старте приложение само применяет миграции Alembic и создает таблицы, поэтому база разворачивается автоматически при первом запуске.
 
 После запуска.
 
 - документация API (Swagger) http://localhost:8000/docs
 - проверка связи с базой http://localhost:8000/health/db
-- база снаружи Docker доступна на порту 54329 (пользователь `app`, пароль `app`, база `vacancies`)
+- база снаружи Docker доступна на порту 54329 (пользователь `app`, пароль `app`, база `vacancies`), Redis на порту 63790
 
 ### Первый администратор
 
@@ -58,7 +58,7 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-docker compose up -d db
+docker compose up -d db redis
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
@@ -67,10 +67,10 @@ uvicorn app.main:app --reload
 
 ## Тесты
 
-Автотесты используют отдельную базу `vacancies_test`, она создается автоматически в том же контейнере PostgreSQL, рабочие данные не затрагиваются.
+Автотесты используют отдельную базу `vacancies_test`, она создается автоматически в том же контейнере PostgreSQL, и отдельную базу Redis номер 1, рабочие данные не затрагиваются.
 
 ```bash
-docker compose up -d db
+docker compose up -d db redis
 pytest --cov=app --cov-report=term-missing
 ```
 
@@ -124,6 +124,7 @@ examples/          E2E-тест
 | `POST /applications/`, `GET /applications/my`, `DELETE /applications/{id}` | авторизованные |
 | `GET /applications/`, `PATCH /applications/{id}/status` | HR и администратор |
 | `GET /stats/` | HR и администратор |
+| `GET /notifications/`, `DELETE /notifications/`, `GET /notifications/stream` | авторизованные |
 | `GET /users/`, `PATCH /users/{id}/role` | администратор |
 
 ## Дополнительные возможности
@@ -145,6 +146,19 @@ examples/          E2E-тест
 ### Статистика для HR
 
 `GET /stats/` (HR и администратор) возвращает число пользователей, число вакансий и откликов по статусам и топ-5 вакансий по числу откликов.
+
+### Уведомления через Redis
+
+Redis хранит уведомления и рассылает их в реальном времени (pub/sub). Redis выбран потому, что уведомления короткоживущие и их нужно быстро доставлять, а хранить их долго в PostgreSQL не требуется.
+
+- автор вакансии получает уведомление, когда на нее откликнулись
+- сотрудник получает уведомление, когда HR изменил статус его отклика
+- `GET /notifications/` возвращает мои уведомления, новые первыми, с параметрами `limit` и `offset`
+- `DELETE /notifications/` удаляет мои уведомления
+- `GET /notifications/stream` отдает уведомления в реальном времени (server-sent events), например `curl -N -H "Authorization: Bearer ТОКЕН" http://localhost:8000/notifications/stream`
+- последние 100 уведомлений каждого пользователя хранятся в списке Redis, более старые удаляются
+- если Redis недоступен, основной функционал сервиса продолжает работать, а эндпоинты уведомлений отвечают 503
+- Redis подключается переменной `REDIS_URL`, в Docker Compose она уже задана
 
 ## Бизнес-правила
 

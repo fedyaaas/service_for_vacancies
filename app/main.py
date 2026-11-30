@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from redis.asyncio import Redis
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -10,6 +11,7 @@ from app.routers import (
     applications,
     auth,
     departments,
+    notifications,
     skills,
     stats,
     users,
@@ -19,8 +21,12 @@ from app.services import user as user_service
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """При старте создает первого администратора из настроек"""
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """При старте подключает Redis и создает первого администратора"""
+    redis = None
+    if settings.redis_url:
+        redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    application.state.redis = redis
     if settings.admin_email and settings.admin_password:
         async with async_session() as session:
             await user_service.ensure_admin(
@@ -30,6 +36,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
                 settings.admin_full_name,
             )
     yield
+    application.state.redis = None
+    if redis is not None:
+        await redis.aclose()
 
 
 app = FastAPI(
@@ -44,6 +53,7 @@ app.include_router(departments.router)
 app.include_router(skills.router)
 app.include_router(vacancies.router)
 app.include_router(applications.router)
+app.include_router(notifications.router)
 app.include_router(stats.router)
 
 

@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     database_url: str
     secret_key: str
     access_token_expire_minutes: int = 60
+    redis_url: str | None = None
     admin_email: str | None = None
     admin_password: str | None = None
     admin_full_name: str = "Администратор"
