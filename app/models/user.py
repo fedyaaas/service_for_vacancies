@@ -8,16 +8,12 @@ from app.core.database import Base
 
 
 class UserRole(enum.StrEnum):
-    """Роли пользователей: сотрудник, HR, администратор."""
-
     EMPLOYEE = "employee"
     HR = "hr"
     ADMIN = "admin"
 
 
 class User(Base):
-    """Пользователь сервиса — сотрудник компании."""
-
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)

@@ -1,13 +1,10 @@
-"""Тесты откликов и бизнес-правил"""
-
 import pytest
 
 
-async def apply(client, account, vacancy_id, **extra):
-    """Отправляет отклик от имени пользователя"""
+async def apply(client, account, id_of_vacancies, **extra):
     return await client.post(
         "/applications/",
-        json={"vacancy_id": vacancy_id, **extra},
+        json={"vacancy_id": id_of_vacancies, **extra},
         headers=account.headers,
     )
 
@@ -108,7 +105,7 @@ async def test_list_for_hr_with_filter(client, hr, make_account, make_vacancy):
     assert len(resp.json()) == 2
     resp = await client.get(
         "/applications/",
-        params={"vacancy_id": second_vacancy["id"]},
+        params={"id_of_vacancies": second_vacancy["id"]},
         headers=hr.headers,
     )
     assert [a["vacancy_id"] for a in resp.json()] == [second_vacancy["id"]]

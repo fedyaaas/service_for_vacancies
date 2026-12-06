@@ -22,7 +22,6 @@ from app.services import user as user_service
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-    """При старте подключает Redis и создает первого администратора"""
     redis = None
     if settings.redis_url:
         redis = Redis.from_url(settings.redis_url, decode_responses=True)
@@ -59,12 +58,10 @@ app.include_router(stats.router)
 
 @app.get("/", tags=["Служебное"])
 async def root() -> dict[str, str]:
-    """Проверка, что сервис работает"""
     return {"message": "Сервис вакансий работает"}
 
 
 @app.get("/health/db", tags=["Служебное"])
 async def check_db(session: SessionDep) -> dict[str, str]:
-    """Проверка связи с БД"""
     await session.execute(text("SELECT 1"))
     return {"database": "ok"}

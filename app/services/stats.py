@@ -6,7 +6,6 @@ from app.schemas.stats import StatsRead, VacancyApplicationsCount
 
 
 async def get_stats(session: AsyncSession, top: int = 5) -> StatsRead:
-    """Считает пользователей, вакансии и отклики по статусам и топ вакансий"""
     users_total = await session.scalar(select(func.count()).select_from(User))
     vacancy_rows = await session.execute(
         select(Vacancy.status, func.count()).group_by(Vacancy.status)
@@ -14,7 +13,6 @@ async def get_stats(session: AsyncSession, top: int = 5) -> StatsRead:
     application_rows = await session.execute(
         select(Application.status, func.count()).group_by(Application.status)
     )
-    # статусы без записей тоже попадают в ответ с нулем
     vacancies = {status: 0 for status in VacancyStatus}
     vacancies.update(dict(vacancy_rows.all()))
     applications = {status: 0 for status in ApplicationStatus}

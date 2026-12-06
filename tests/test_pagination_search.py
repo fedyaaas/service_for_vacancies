@@ -1,10 +1,7 @@
-"""Тесты поиска, сортировки и постраничного вывода"""
-
 import pytest
 
 
 async def create_vacancies(make_vacancy, titles):
-    """Создает открытые вакансии с указанными названиями"""
     return [await make_vacancy("open", title=title) for title in titles]
 
 
@@ -122,25 +119,27 @@ async def test_search_treats_wildcards_as_text(client, hr, make_vacancy, pattern
 
 async def test_filter_by_skill(client, hr, make_vacancy, skills):
     with_skill = await make_vacancy(
-        "open", title="С навыком", skill_ids=(skills[0]["id"],)
+        "open", title="С навыком", ids_of_skills=(skills[0]["id"],)
     )
     await make_vacancy("open", title="Без навыка")
     resp = await client.get(
-        "/vacancies/", params={"skill_id": skills[0]["id"]}, headers=hr.headers
+        "/vacancies/", params={"id_of_skills": skills[0]["id"]}, headers=hr.headers
     )
     assert [v["id"] for v in resp.json()] == [with_skill["id"]]
 
 
 async def test_filters_are_combined_with_search(client, hr, make_vacancy, skills):
-    await make_vacancy("open", title="Python backend", skill_ids=(skills[0]["id"],))
-    await make_vacancy("closed", title="Python frontend", skill_ids=(skills[0]["id"],))
-    await make_vacancy("open", title="Python data", skill_ids=(skills[1]["id"],))
+    await make_vacancy("open", title="Python backend", ids_of_skills=(skills[0]["id"],))
+    await make_vacancy(
+        "closed", title="Python frontend", ids_of_skills=(skills[0]["id"],)
+    )
+    await make_vacancy("open", title="Python data", ids_of_skills=(skills[1]["id"],))
     resp = await client.get(
         "/vacancies/",
         params={
             "search": "python",
             "vacancy_status": "open",
-            "skill_id": skills[0]["id"],
+            "id_of_skills": skills[0]["id"],
         },
         headers=hr.headers,
     )

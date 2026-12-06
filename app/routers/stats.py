@@ -10,5 +10,4 @@ router = APIRouter(prefix="/stats", tags=["Статистика"])
 
 @router.get("/", response_model=StatsRead)
 async def read_stats(session: SessionDep, _: HRUser):
-    """Сводная статистика, только для HR и админа"""
     return await service.get_stats(session)

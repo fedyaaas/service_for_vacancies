@@ -7,18 +7,16 @@ from app.schemas.application import ApplicationCreate
 
 
 async def get_application(
-    session: AsyncSession, application_id: int
+    session: AsyncSession, id_of_applications: int
 ) -> Application | None:
-    """Возвращает отклик по id или None"""
-    return await session.get(Application, application_id)
+    return await session.get(Application, id_of_applications)
 
 
 async def get_user_application(
-    session: AsyncSession, vacancy_id: int, user_id: int
+    session: AsyncSession, id_of_vacancies: int, id_of_users: int
 ) -> Application | None:
-    """Ищет отклик пользователя на вакансию"""
     query = select(Application).where(
-        Application.vacancy_id == vacancy_id, Application.user_id == user_id
+        Application.vacancy_id == id_of_vacancies, Application.user_id == id_of_users
     )
     return await session.scalar(query)
 
@@ -26,15 +24,14 @@ async def get_user_application(
 async def get_applications(
     session: AsyncSession,
     page: Pagination,
-    vacancy_id: int | None = None,
-    user_id: int | None = None,
+    id_of_vacancies: int | None = None,
+    id_of_users: int | None = None,
 ) -> tuple[list[Application], int]:
-    """Возвращает страницу откликов с фильтрами и общее число найденных"""
     query = select(Application)
-    if vacancy_id is not None:
-        query = query.where(Application.vacancy_id == vacancy_id)
-    if user_id is not None:
-        query = query.where(Application.user_id == user_id)
+    if id_of_vacancies is not None:
+        query = query.where(Application.vacancy_id == id_of_vacancies)
+    if id_of_users is not None:
+        query = query.where(Application.user_id == id_of_users)
     total = await session.scalar(select(func.count()).select_from(query.subquery()))
     query = (
         query.order_by(Application.created_at.desc(), Application.id.desc())
@@ -46,11 +43,10 @@ async def get_applications(
 
 
 async def create_application(
-    session: AsyncSession, data: ApplicationCreate, user_id: int
+    session: AsyncSession, data: ApplicationCreate, id_of_users: int
 ) -> Application:
-    """Создает отклик со статусом «подан»"""
     application = Application(
-        vacancy_id=data.vacancy_id, user_id=user_id, cover_letter=data.cover_letter
+        vacancy_id=data.vacancy_id, user_id=id_of_users, cover_letter=data.cover_letter
     )
     session.add(application)
     await session.commit()
@@ -61,7 +57,6 @@ async def create_application(
 async def set_status(
     session: AsyncSession, application: Application, status: ApplicationStatus
 ) -> Application:
-    """Меняет статус отклика"""
     application.status = status
     await session.commit()
     await session.refresh(application)
@@ -69,6 +64,5 @@ async def set_status(
 
 
 async def delete_application(session: AsyncSession, application: Application) -> None:
-    """Удаляет отклик"""
     await session.delete(application)
     await session.commit()

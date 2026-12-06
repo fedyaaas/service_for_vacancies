@@ -1,14 +1,11 @@
-"""Тесты вакансий"""
-
 import pytest
 
 
-def payload(department_id, **changes):
-    """Корректное тело запроса на создание вакансии"""
+def payload(id_of_departments, **changes):
     body = {
         "title": "Аналитик данных",
         "description": "Анализ данных внутренних сервисов",
-        "department_id": department_id,
+        "department_id": id_of_departments,
     }
     return {**body, **changes}
 
@@ -143,9 +140,11 @@ async def test_list_filter_by_department(client, admin, hr, make_vacancy):
         "/departments/", json={"name": "Другой отдел"}, headers=admin.headers
     )
     await make_vacancy()
-    in_other = await make_vacancy(department_id=other.json()["id"])
+    in_other = await make_vacancy(id_of_departments=other.json()["id"])
     resp = await client.get(
-        "/vacancies/", params={"department_id": other.json()["id"]}, headers=hr.headers
+        "/vacancies/",
+        params={"id_of_departments": other.json()["id"]},
+        headers=hr.headers,
     )
     assert [v["id"] for v in resp.json()] == [in_other["id"]]
 
@@ -212,7 +211,7 @@ async def test_update_status(client, hr, make_vacancy, status):
 
 
 async def test_update_skills(client, hr, make_vacancy, skills):
-    vacancy = await make_vacancy(skill_ids=[skills[0]["id"]])
+    vacancy = await make_vacancy(ids_of_skills=[skills[0]["id"]])
     resp = await client.patch(
         f"/vacancies/{vacancy['id']}",
         json={"skill_ids": [skills[1]["id"]]},

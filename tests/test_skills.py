@@ -1,5 +1,3 @@
-"""Тесты справочника навыков"""
-
 import pytest
 
 
@@ -107,7 +105,7 @@ async def test_delete_forbidden_for_employee(client, employee, skills):
 async def test_delete_skill_removes_it_from_vacancy(
     client, admin, hr, skills, make_vacancy
 ):
-    vacancy = await make_vacancy(skill_ids=[s["id"] for s in skills])
+    vacancy = await make_vacancy(ids_of_skills=[s["id"] for s in skills])
     await client.delete(f"/skills/{skills[0]['id']}", headers=admin.headers)
     resp = await client.get(f"/vacancies/{vacancy['id']}", headers=hr.headers)
     assert [skill["name"] for skill in resp.json()["skills"]] == ["SQL"]

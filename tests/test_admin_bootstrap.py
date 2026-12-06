@@ -1,5 +1,3 @@
-"""Тесты создания первого администратора при старте"""
-
 from sqlalchemy import func, select
 
 from app import main

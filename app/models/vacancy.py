@@ -9,16 +9,12 @@ from app.models.skill import Skill, vacancy_skills
 
 
 class VacancyStatus(enum.StrEnum):
-    """Статусы - черновик, открыта, закрыта вакансия"""
-
     DRAFT = "draft"
     OPEN = "open"
     CLOSED = "closed"
 
 
 class Vacancy(Base):
-    """Вакансия внутри компании"""
-
     __tablename__ = "vacancies"
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200))

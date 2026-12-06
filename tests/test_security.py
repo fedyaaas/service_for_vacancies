@@ -1,5 +1,3 @@
-"""Тесты хеширования паролей и токенов"""
-
 from app.core.config import settings
 from app.core.security import (
     create_access_token,

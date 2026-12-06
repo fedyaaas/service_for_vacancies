@@ -23,7 +23,6 @@ FINAL_STATUSES = {ApplicationStatus.ACCEPTED, ApplicationStatus.REJECTED}
 async def apply(
     data: ApplicationCreate, session: SessionDep, user: CurrentUser, redis: RedisDep
 ):
-    """Отклик на открытую вакансию"""
     vacancy = await vacancy_service.get_vacancy(session, data.vacancy_id)
     if vacancy is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Вакансия не найдена")
@@ -49,8 +48,9 @@ async def apply(
 async def my_applications(
     session: SessionDep, user: CurrentUser, page: PaginationDep, response: Response
 ):
-    """Мои отклики"""
-    applications, total = await service.get_applications(session, page, user_id=user.id)
+    applications, total = await service.get_applications(
+        session, page, id_of_users=user.id
+    )
     response.headers["X-Total-Count"] = str(total)
     return applications
 
@@ -61,26 +61,24 @@ async def list_applications(
     _: HRUser,
     page: PaginationDep,
     response: Response,
-    vacancy_id: int | None = None,
+    id_of_vacancies: int | None = None,
 ):
-    """Все отклики с фильтром по вакансии, только для HR и админа"""
     applications, total = await service.get_applications(
-        session, page, vacancy_id=vacancy_id
+        session, page, id_of_vacancies=id_of_vacancies
     )
     response.headers["X-Total-Count"] = str(total)
     return applications
 
 
-@router.patch("/{application_id}/status", response_model=ApplicationRead)
+@router.patch("/{id_of_applications}/status", response_model=ApplicationRead)
 async def change_status(
-    application_id: int,
+    id_of_applications: int,
     data: ApplicationStatusUpdate,
     session: SessionDep,
     _: HRUser,
     redis: RedisDep,
 ):
-    """Смена статуса отклика, только для HR и админа"""
-    application = await service.get_application(session, application_id)
+    application = await service.get_application(session, id_of_applications)
     if application is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Отклик не найден")
     if application.status in FINAL_STATUSES:
@@ -103,10 +101,11 @@ async def change_status(
     return updated
 
 
-@router.delete("/{application_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def withdraw(application_id: int, session: SessionDep, user: CurrentUser) -> None:
-    """Отзыв своего отклика, пока он не взят в работу"""
-    application = await service.get_application(session, application_id)
+@router.delete("/{id_of_applications}", status_code=status.HTTP_204_NO_CONTENT)
+async def withdraw(
+    id_of_applications: int, session: SessionDep, user: CurrentUser
+) -> None:
+    application = await service.get_application(session, id_of_applications)
     if application is None or application.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Отклик не найден")
     if application.status != ApplicationStatus.SUBMITTED:

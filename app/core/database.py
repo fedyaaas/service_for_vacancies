@@ -11,11 +11,10 @@ async_session = async_sessionmaker(engine, expire_on_commit=False)
 
 
 class Base(DeclarativeBase):
-    """Базовый класс для всех моделей"""
+    pass
 
 
 async def get_session():
-    """Выдаёт сессию БД на время одного запроса"""
     async with async_session() as session:
         yield session
 

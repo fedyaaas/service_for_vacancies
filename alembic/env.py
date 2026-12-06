@@ -17,7 +17,6 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
-    """Генерирует SQL-скрипт миграции без подключения к БД"""
     context.configure(
         url=config.get_main_option("sqlalchemy.url"),
         target_metadata=target_metadata,
@@ -29,14 +28,12 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    """Применяет миграции через готовое подключение"""
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
         context.run_migrations()
 
 
 async def run_async_migrations() -> None:
-    """Открывает асинхронное подключение к БД и применяет миграции"""
     connectable = async_engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
@@ -48,7 +45,6 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
-    """Запускает миграции с подключением к БД"""
     asyncio.run(run_async_migrations())
 
 

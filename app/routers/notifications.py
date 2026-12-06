@@ -15,7 +15,6 @@ router = APIRouter(prefix="/notifications", tags=["Уведомления"])
 
 
 def require_redis(redis: RedisDep) -> Redis:
-    """Возвращает Redis или отвечает 503, если уведомления отключены"""
     if redis is None:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Уведомления отключены"
@@ -30,7 +29,6 @@ ActiveRedis = Annotated[Redis, Depends(require_redis)]
 async def list_notifications(
     user: CurrentUser, redis: ActiveRedis, page: PaginationDep, response: Response
 ):
-    """Мои уведомления, новые первыми"""
     try:
         items, total = await service.get_notifications(redis, user.id, page)
     except RedisError:
@@ -43,7 +41,6 @@ async def list_notifications(
 
 @router.delete("/", status_code=status.HTTP_204_NO_CONTENT)
 async def clear_notifications(user: CurrentUser, redis: ActiveRedis) -> None:
-    """Удаление всех моих уведомлений"""
     try:
         await service.clear_notifications(redis, user.id)
     except RedisError:
@@ -54,7 +51,6 @@ async def clear_notifications(user: CurrentUser, redis: ActiveRedis) -> None:
 
 @router.get("/stream")
 async def stream_notifications(user: CurrentUser, redis: ActiveRedis):
-    """Поток уведомлений в реальном времени (server-sent events)"""
     return StreamingResponse(
         service.event_stream(redis, user.id),
         media_type="text/event-stream",

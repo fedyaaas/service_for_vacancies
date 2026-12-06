@@ -1,6 +1,3 @@
-"""Тесты служебных эндпоинтов"""
-
-
 async def test_root(client):
     resp = await client.get("/")
     assert resp.status_code == 200

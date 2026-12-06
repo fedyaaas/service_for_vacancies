@@ -16,19 +16,18 @@ async def get_vacancies(
     session: AsyncSession,
     page: Pagination,
     vacancy_status: VacancyStatus | None = None,
-    department_id: int | None = None,
-    skill_id: int | None = None,
+    id_of_departments: int | None = None,
+    id_of_skills: int | None = None,
     search: str | None = None,
     sort: VacancySort = VacancySort.NEWEST,
 ) -> tuple[list[Vacancy], int]:
-    """Возвращаем страницу вакансий с фильтрами и общее число найденных"""
     query = select(Vacancy)
     if vacancy_status is not None:
         query = query.where(Vacancy.status == vacancy_status)
-    if department_id is not None:
-        query = query.where(Vacancy.department_id == department_id)
-    if skill_id is not None:
-        query = query.where(Vacancy.skills.any(Skill.id == skill_id))
+    if id_of_departments is not None:
+        query = query.where(Vacancy.department_id == id_of_departments)
+    if id_of_skills is not None:
+        query = query.where(Vacancy.skills.any(Skill.id == id_of_skills))
     if search:
         query = query.where(
             or_(
@@ -42,20 +41,18 @@ async def get_vacancies(
     return list(result), total
 
 
-async def get_vacancy(session: AsyncSession, vacancy_id: int) -> Vacancy | None:
-    """Возвращаем вакансию по id или None"""
-    return await session.get(Vacancy, vacancy_id)
+async def get_vacancy(session: AsyncSession, id_of_vacancies: int) -> Vacancy | None:
+    return await session.get(Vacancy, id_of_vacancies)
 
 
 async def create_vacancy(
-    session: AsyncSession, data: VacancyCreate, author_id: int, skills: list[Skill]
+    session: AsyncSession, data: VacancyCreate, id_of_authors: int, skills: list[Skill]
 ) -> Vacancy:
-    """Создаем вакансию в статусе черновика"""
     vacancy = Vacancy(
         title=data.title,
         description=data.description,
         department_id=data.department_id,
-        created_by_id=author_id,
+        created_by_id=id_of_authors,
         skills=skills,
     )
     session.add(vacancy)
@@ -70,7 +67,6 @@ async def update_vacancy(
     data: VacancyUpdate,
     skills: list[Skill] | None,
 ) -> Vacancy:
-    """Меняем переданные поля вакансии"""
     changes = data.model_dump(exclude_none=True, exclude={"skill_ids"})
     for field, value in changes.items():
         setattr(vacancy, field, value)
@@ -82,6 +78,5 @@ async def update_vacancy(
 
 
 async def delete_vacancy(session: AsyncSession, vacancy: Vacancy) -> None:
-    """Удаляем вакансию вместе с откликами"""
     await session.delete(vacancy)
     await session.commit()

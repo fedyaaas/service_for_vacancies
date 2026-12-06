@@ -20,66 +20,57 @@ STATUS_TEXT = {
 }
 
 
-def channel(user_id: int) -> str:
-    """Имя канала и списка уведомлений пользователя"""
-    return f"notifications:{user_id}"
+def channel(id_of_users: int) -> str:
+    return f"notifications:{id_of_users}"
 
 
 async def notify(
     redis: Redis | None,
-    user_id: int,
+    id_of_users: int,
     kind: NotificationType,
     text: str,
-    vacancy_id: int,
-    application_id: int,
+    id_of_vacancies: int,
+    id_of_applications: int,
 ) -> None:
-    """Сохраняет уведомление в списке пользователя и публикует его в канал
-
-    Ошибки Redis не мешают основной работе сервиса
-    """
     if redis is None:
         return
     message = NotificationRead(
         type=kind,
         text=text,
-        vacancy_id=vacancy_id,
-        application_id=application_id,
+        vacancy_id=id_of_vacancies,
+        application_id=id_of_applications,
         created_at=datetime.now(UTC),
     )
     payload = message.model_dump_json()
     try:
         async with redis.pipeline(transaction=True) as pipe:
-            pipe.lpush(channel(user_id), payload)
-            pipe.ltrim(channel(user_id), 0, MAX_STORED - 1)
-            pipe.publish(channel(user_id), payload)
+            pipe.lpush(channel(id_of_users), payload)
+            pipe.ltrim(channel(id_of_users), 0, MAX_STORED - 1)
+            pipe.publish(channel(id_of_users), payload)
             await pipe.execute()
     except (RedisError, OSError):
-        logger.warning("Не удалось отправить уведомление пользователю %s", user_id)
+        logger.warning("Не удалось отправить уведомление пользователю %s", id_of_users)
 
 
 async def get_notifications(
-    redis: Redis, user_id: int, page: Pagination
+    redis: Redis, id_of_users: int, page: Pagination
 ) -> tuple[list[NotificationRead], int]:
-    """Возвращает страницу уведомлений, новые первыми, и общее число"""
-    key = channel(user_id)
+    key = channel(id_of_users)
     items = await redis.lrange(key, page.offset, page.offset + page.limit - 1)
     total = await redis.llen(key)
     return [NotificationRead.model_validate_json(item) for item in items], total
 
 
-async def clear_notifications(redis: Redis, user_id: int) -> None:
-    """Удаляет все уведомления пользователя"""
-    await redis.delete(channel(user_id))
+async def clear_notifications(redis: Redis, id_of_users: int) -> None:
+    await redis.delete(channel(id_of_users))
 
 
 async def event_stream(
-    redis: Redis, user_id: int, ping_seconds: float = PING_SECONDS
+    redis: Redis, id_of_users: int, ping_seconds: float = PING_SECONDS
 ) -> AsyncIterator[str]:
-    """Отдает уведомления пользователя в формате server-sent events"""
-    name = channel(user_id)
+    name = channel(id_of_users)
     pubsub = redis.pubsub()
     await pubsub.subscribe(name)
-    # первое сообщение это подтверждение подписки
     await pubsub.get_message(timeout=5)
     try:
         yield ": connected\n\n"

@@ -1,5 +1,3 @@
-"""Тесты уведомлений через Redis"""
-
 import asyncio
 from types import SimpleNamespace
 
@@ -16,16 +14,13 @@ from app.services.notification import event_stream, notify
 
 
 class BrokenRedis:
-    """Имитация недоступного Redis, любое обращение вызывает ошибку"""
-
     def __getattr__(self, name):
         raise RedisConnectionError("Redis недоступен")
 
 
-async def apply(client, account, vacancy_id):
-    """Отправляет отклик от имени пользователя"""
+async def apply(client, account, id_of_vacancies):
     resp = await client.post(
-        "/applications/", json={"vacancy_id": vacancy_id}, headers=account.headers
+        "/applications/", json={"vacancy_id": id_of_vacancies}, headers=account.headers
     )
     return resp
 

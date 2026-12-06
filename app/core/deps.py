@@ -14,9 +14,8 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 async def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)], session: SessionDep
 ) -> User:
-    """Определяет пользователя по токену"""
-    user_id = decode_access_token(token)
-    user = await user_service.get_user(session, user_id) if user_id else None
+    id_of_users = decode_access_token(token)
+    user = await user_service.get_user(session, id_of_users) if id_of_users else None
     if user is None:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
@@ -30,7 +29,6 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def require_roles(*roles: UserRole):
-    """Пускает только пользователей с указанными ролями"""
 
     async def checker(user: CurrentUser) -> User:
         if user.role not in roles:

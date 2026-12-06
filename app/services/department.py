@@ -6,27 +6,23 @@ from app.schemas.department import DepartmentCreate
 
 
 async def get_departments(session: AsyncSession) -> list[Department]:
-    """Возвращает все отделы"""
     result = await session.scalars(select(Department).order_by(Department.id))
     return list(result)
 
 
 async def get_department(
-    session: AsyncSession, department_id: int
+    session: AsyncSession, id_of_departments: int
 ) -> Department | None:
-    """Возвращает отдел по id или None"""
-    return await session.get(Department, department_id)
+    return await session.get(Department, id_of_departments)
 
 
 async def get_department_by_name(session: AsyncSession, name: str) -> Department | None:
-    """Ищет отдел по названию"""
     return await session.scalar(select(Department).where(Department.name == name))
 
 
 async def create_department(
     session: AsyncSession, data: DepartmentCreate
 ) -> Department:
-    """Создаёт отдел"""
     department = Department(name=data.name)
     session.add(department)
     await session.commit()
@@ -37,7 +33,6 @@ async def create_department(
 async def update_department(
     session: AsyncSession, department: Department, data: DepartmentCreate
 ) -> Department:
-    """Меняет название отдела"""
     department.name = data.name
     await session.commit()
     await session.refresh(department)
@@ -45,6 +40,5 @@ async def update_department(
 
 
 async def delete_department(session: AsyncSession, department: Department) -> None:
-    """Удаляет отдел"""
     await session.delete(department)
     await session.commit()

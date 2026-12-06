@@ -6,8 +6,6 @@ from fastapi import Depends, Query
 
 @dataclass
 class Pagination:
-    """Параметры постраничного вывода"""
-
     limit: int
     offset: int
 
@@ -18,7 +16,6 @@ def get_pagination(
     ] = 50,
     offset: Annotated[int, Query(ge=0, description="Сколько записей пропустить")] = 0,
 ) -> Pagination:
-    """Читает limit и offset из запроса"""
     return Pagination(limit, offset)
 
 

@@ -5,7 +5,6 @@ from redis.asyncio import Redis
 
 
 def get_redis(request: Request) -> Redis | None:
-    """Возвращает клиент Redis или None, если Redis не настроен"""
     return getattr(request.app.state, "redis", None)
 
 

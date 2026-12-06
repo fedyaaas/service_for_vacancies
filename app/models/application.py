@@ -8,8 +8,6 @@ from app.core.database import Base
 
 
 class ApplicationStatus(enum.StrEnum):
-    """Статусы отклика."""
-
     SUBMITTED = "submitted"
     IN_REVIEW = "in_review"
     ACCEPTED = "accepted"
@@ -17,8 +15,6 @@ class ApplicationStatus(enum.StrEnum):
 
 
 class Application(Base):
-    """Отклик сотрудника на вакансию."""
-
     __tablename__ = "applications"
     __table_args__ = (
         UniqueConstraint("vacancy_id", "user_id", name="uq_application_vacancy_user"),

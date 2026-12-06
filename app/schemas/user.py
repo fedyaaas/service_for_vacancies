@@ -6,8 +6,6 @@ from app.models import UserRole
 
 
 class UserCreate(BaseModel):
-    """Данные для регистрации"""
-
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=2, max_length=200)
@@ -15,8 +13,6 @@ class UserCreate(BaseModel):
 
 
 class UserRead(BaseModel):
-    """Пользователь в ответе API, без пароля"""
-
     model_config = ConfigDict(from_attributes=True)
     id: int
     email: str
@@ -27,13 +23,9 @@ class UserRead(BaseModel):
 
 
 class RoleUpdate(BaseModel):
-    """Новая роль пользователя"""
-
     role: UserRole
 
 
 class Token(BaseModel):
-    """Токен доступа"""
-
     access_token: str
     token_type: str = "bearer"

@@ -10,16 +10,14 @@ router = APIRouter(prefix="/users", tags=["Пользователи"])
 
 @router.get("/", response_model=list[UserRead])
 async def list_users(session: SessionDep, _: AdminUser):
-    """Список пользователей для админа"""
     return await user_service.get_users(session)
 
 
-@router.patch("/{user_id}/role", response_model=UserRead)
+@router.patch("/{id_of_users}/role", response_model=UserRead)
 async def change_role(
-    user_id: int, data: RoleUpdate, session: SessionDep, _: AdminUser
+    id_of_users: int, data: RoleUpdate, session: SessionDep, _: AdminUser
 ):
-    """Смена роли пользователя для админа"""
-    user = await user_service.get_user(session, user_id)
+    user = await user_service.get_user(session, id_of_users)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Пользователь не найден")
     return await user_service.set_role(session, user, data.role)

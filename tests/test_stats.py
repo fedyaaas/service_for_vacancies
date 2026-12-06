@@ -1,6 +1,3 @@
-"""Тесты статистики для HR"""
-
-
 async def test_stats_on_empty_service(client, hr):
     resp = await client.get("/stats/", headers=hr.headers)
     assert resp.status_code == 200
