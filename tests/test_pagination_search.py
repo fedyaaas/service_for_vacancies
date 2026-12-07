@@ -218,3 +218,16 @@ async def test_link_header(client, hr, make_vacancy):
     )
     assert 'rel="next"' not in resp.headers["link"]
     assert 'rel="prev"' in resp.headers["link"]
+
+
+async def test_link_header_keeps_other_params(client, hr, make_vacancy):
+    for number in range(3):
+        await make_vacancy(title=f"Аналитик {number}")
+    resp = await client.get(
+        "/vacancies/",
+        params={"search": "аналитик", "limit": 1, "offset": 1},
+        headers=hr.headers,
+    )
+    link = resp.headers["link"]
+    assert "search=%D0%B0%D0%BD%D0%B0%D0%BB%D0%B8%D1%82%D0%B8%D0%BA" in link
+    assert "limit=1&offset=2>" in link

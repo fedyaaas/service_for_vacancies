@@ -1,5 +1,6 @@
 import pytest
 
+from app.core.config import settings
 from app.core.security import create_access_token
 
 NEW_USER = {
@@ -158,3 +159,36 @@ async def test_register_invalid_full_name(client, full_name):
         "/auth/register", json={**NEW_USER, "full_name": full_name}
     )
     assert resp.status_code == 422
+
+
+async def test_login_blocked_after_too_many_failures(client):
+    await client.post("/auth/register", json=NEW_USER)
+    wrong = {"username": "ivan@example.com", "password": "wrong-pass"}
+    for _ in range(settings.login_max_attempts):
+        resp = await client.post("/auth/login", data=wrong)
+        assert resp.status_code == 401
+    right = {"username": "IVAN@example.com", "password": "password123"}
+    resp = await client.post("/auth/login", data=right)
+    assert resp.status_code == 429
+    assert int(resp.headers["retry-after"]) >= 1
+
+
+async def test_successful_login_resets_failures(client):
+    await client.post("/auth/register", json=NEW_USER)
+    wrong = {"username": "ivan@example.com", "password": "wrong-pass"}
+    right = {"username": "ivan@example.com", "password": "password123"}
+    for _ in range(settings.login_max_attempts - 1):
+        await client.post("/auth/login", data=wrong)
+    assert (await client.post("/auth/login", data=right)).status_code == 200
+    for _ in range(settings.login_max_attempts - 1):
+        await client.post("/auth/login", data=wrong)
+    assert (await client.post("/auth/login", data=right)).status_code == 200
+
+
+async def test_limit_is_per_email(client):
+    await client.post("/auth/register", json=NEW_USER)
+    other = {"username": "nobody@example.com", "password": "wrong-pass"}
+    for _ in range(settings.login_max_attempts):
+        await client.post("/auth/login", data=other)
+    right = {"username": "ivan@example.com", "password": "password123"}
+    assert (await client.post("/auth/login", data=right)).status_code == 200

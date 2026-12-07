@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+import time
 
 import jwt
 from pwdlib import PasswordHash
@@ -18,7 +18,8 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def create_access_token(id_of_users: int) -> str:
-    expire = datetime.now(UTC) + timedelta(minutes=settings.access_token_expire_minutes)
+    # exp в JWT — это число секунд с 1 января 1970 года (UTC)
+    expire = int(time.time()) + settings.access_token_expire_minutes * 60
     payload = {"sub": str(id_of_users), "exp": expire}
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 

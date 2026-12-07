@@ -1,4 +1,4 @@
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import Pagination
@@ -67,10 +67,8 @@ async def get_vacancies(
         for word in split_search(search):
             pattern = f"%{escape_like(word)}%"
             query = query.where(
-                or_(
-                    Vacancy.title.ilike(pattern, escape="\\"),
-                    Vacancy.description.ilike(pattern, escape="\\"),
-                )
+                Vacancy.title.ilike(pattern, escape="\\")
+                | Vacancy.description.ilike(pattern, escape="\\")
             )
     total = await session.scalar(select(func.count()).select_from(query.subquery()))
     query = query.order_by(*SORT_ORDER[sort]).limit(page.limit).offset(page.offset)

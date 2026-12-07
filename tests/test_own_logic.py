@@ -1,5 +1,7 @@
 import pytest
 
+from app.core.pagination import Pagination, build_query, percent_encode
+from app.core.rate_limit import SlidingWindowLimiter, first_fresh_index
 from app.schemas.validators import (
     check_password_strength,
     clean_cover_letter,
@@ -83,3 +85,62 @@ def test_clean_cover_letter():
     assert clean_cover_letter("\n\n a") == "a"
     assert clean_cover_letter("   ") is None
     assert clean_cover_letter(None) is None
+
+
+@pytest.mark.parametrize(
+    ("attempts", "border", "expected"),
+    [
+        ([], 5, 0),
+        ([1, 2, 3], 0, 0),
+        ([1, 2, 3], 2, 2),
+        ([1, 2, 3], 3, 3),
+        ([1, 2, 3], 9, 3),
+    ],
+)
+def test_first_fresh_index(attempts, border, expected):
+    assert first_fresh_index(attempts, border) == expected
+
+
+def test_limiter_blocks_and_unblocks_by_time():
+    limiter = SlidingWindowLimiter(max_attempts=3, window_seconds=60)
+    for moment in (0, 10, 20):
+        assert limiter.retry_after("a", now=moment) == 0
+        limiter.hit("a", now=moment)
+    assert limiter.retry_after("a", now=30) == 30
+    assert limiter.retry_after("a", now=59.5) == 1
+    assert limiter.retry_after("a", now=60) == 0
+    assert limiter.retry_after("b", now=30) == 0
+
+
+def test_limiter_reset_and_cleanup():
+    limiter = SlidingWindowLimiter(max_attempts=1, window_seconds=10)
+    limiter.hit("a", now=0)
+    limiter.reset("a")
+    assert limiter.retry_after("a", now=1) == 0
+    limiter.hit("old", now=0)
+    assert limiter.retry_after("old", now=100) == 0
+    assert "old" not in limiter.attempts
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("abc-_.~09", "abc-_.~09"),
+        ("a b", "a%20b"),
+        ("50%&", "50%25%26"),
+        ("я", "%D1%8F"),
+    ],
+)
+def test_percent_encode(text, expected):
+    assert percent_encode(text) == expected
+
+
+def test_build_query():
+    params = [("search", "python developer"), ("limit", "2")]
+    assert build_query(params) == "search=python%20developer&limit=2"
+
+
+def test_pagination_object():
+    page = Pagination(10, 20)
+    assert (page.limit, page.offset) == (10, 20)
+    assert repr(page) == "Pagination(limit=10, offset=20)"

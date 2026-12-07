@@ -2,7 +2,6 @@ import asyncio
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
-from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -22,11 +21,27 @@ from app.core.database import Base, get_session
 from app.core.redis import get_redis
 from app.main import app as fastapi_app
 from app.models import User, UserRole
+from app.routers.auth import login_limiter
 
 PASSWORD = "password123"
 TEST_DB_NAME = "vacancies_test"
 TEST_REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:63790/1")
 TEST_URL = make_url(settings.database_url).set(database=TEST_DB_NAME)
+
+
+# база пересоздаётся для каждого теста, так что номера достаточно,
+# чтобы email внутри теста не повторялись
+account_numbers = [0]
+
+
+def next_account_number() -> int:
+    account_numbers[0] += 1
+    return account_numbers[0]
+
+
+@pytest.fixture(autouse=True)
+def reset_login_limiter() -> None:
+    login_limiter.clear()
 
 
 @dataclass
@@ -103,7 +118,7 @@ def make_account(
     async def factory(
         role: UserRole = UserRole.EMPLOYEE, email: str | None = None
     ) -> Account:
-        email = email or f"{role.value}-{uuid4().hex[:8]}@example.com"
+        email = email or f"{role.value}-{next_account_number()}@example.com"
         resp = await client.post(
             "/auth/register",
             json={"email": email, "password": PASSWORD, "full_name": "Тест Тестов"},

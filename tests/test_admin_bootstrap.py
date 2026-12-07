@@ -39,7 +39,7 @@ async def test_lifespan_creates_admin(client, session_factory, monkeypatch):
     monkeypatch.setattr(main, "async_session", session_factory)
     monkeypatch.setattr(settings, "admin_email", "root@example.com")
     monkeypatch.setattr(settings, "admin_password", "password123")
-    async with main.lifespan(main.app):
+    async with main.Lifespan(main.app):
         pass
     resp = await client.post(
         "/auth/login", data={"username": "root@example.com", "password": "password123"}
@@ -51,7 +51,7 @@ async def test_lifespan_without_settings_creates_nobody(session_factory, monkeyp
     monkeypatch.setattr(main, "async_session", session_factory)
     monkeypatch.setattr(settings, "admin_email", None)
     monkeypatch.setattr(settings, "admin_password", None)
-    async with main.lifespan(main.app):
+    async with main.Lifespan(main.app):
         pass
     async with session_factory() as session:
         total = await session.scalar(select(func.count()).select_from(User))

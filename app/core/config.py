@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     admin_email: str | None = None
     admin_password: str | None = None
     admin_full_name: str = "Администратор"
+    login_max_attempts: int = 5
+    login_window_seconds: int = 60
 
 
 settings = Settings()

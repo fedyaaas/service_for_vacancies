@@ -172,6 +172,6 @@ async def test_lifespan_manages_redis(monkeypatch, url, expected):
     monkeypatch.setattr(settings, "redis_url", url)
     monkeypatch.setattr(settings, "admin_email", None)
     monkeypatch.setattr(settings, "admin_password", None)
-    async with main.lifespan(main.app):
+    async with main.Lifespan(main.app):
         assert (main.app.state.redis is not None) is expected
     assert main.app.state.redis is None
