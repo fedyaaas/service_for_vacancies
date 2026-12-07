@@ -159,3 +159,14 @@ async def test_delete_department_with_employee(client, admin, department):
         f"/departments/{department['id']}", headers=admin.headers
     )
     assert resp.status_code == 409
+
+
+async def test_create_duplicate_in_other_case(client, admin):
+    first = await client.post(
+        "/departments/", json={"name": "Marketing"}, headers=admin.headers
+    )
+    assert first.status_code == 201
+    resp = await client.post(
+        "/departments/", json={"name": "MARKETING"}, headers=admin.headers
+    )
+    assert resp.status_code == 409

@@ -69,7 +69,7 @@ async def test_register_missing_fields(client):
 
 async def test_register_boundary_password(client):
     resp = await client.post(
-        "/auth/register", json={**NEW_USER, "password": "12345678"}
+        "/auth/register", json={**NEW_USER, "password": "abcdef12"}
     )
     assert resp.status_code == 201
 
@@ -135,3 +135,26 @@ async def test_me_token_of_deleted_user(client):
     token = create_access_token(99999)
     resp = await client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 401
+
+
+@pytest.mark.parametrize("password", ["12345678", "abcdefgh", "abc 12345"])
+async def test_register_weak_password(client, password):
+    resp = await client.post("/auth/register", json={**NEW_USER, "password": password})
+    assert resp.status_code == 422
+
+
+async def test_register_normalizes_full_name(client):
+    resp = await client.post(
+        "/auth/register",
+        json={**NEW_USER, "full_name": "  иван   петров-водкин "},
+    )
+    assert resp.status_code == 201
+    assert resp.json()["full_name"] == "Иван Петров-Водкин"
+
+
+@pytest.mark.parametrize("full_name", ["Иван2 Иванов", "   ", "Иван_Иванов"])
+async def test_register_invalid_full_name(client, full_name):
+    resp = await client.post(
+        "/auth/register", json={**NEW_USER, "full_name": full_name}
+    )
+    assert resp.status_code == 422

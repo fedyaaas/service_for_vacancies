@@ -5,6 +5,8 @@ from app.core.security import hash_password, verify_password
 from app.models import User, UserRole
 from app.schemas.user import UserCreate
 
+DUMMY_HASH = hash_password("timing-attack-protection")
+
 
 async def get_users(session: AsyncSession) -> list[User]:
     result = await session.scalars(select(User).order_by(User.id))
@@ -35,7 +37,11 @@ async def create_user(session: AsyncSession, data: UserCreate) -> User:
 
 async def authenticate(session: AsyncSession, email: str, password: str) -> User | None:
     user = await get_user_by_email(session, email)
-    if user is None or not verify_password(password, user.hashed_password):
+    # хеш проверяется и для несуществующего email, чтобы по времени ответа
+    # нельзя было узнать, зарегистрирован ли адрес
+    hashed = user.hashed_password if user is not None else DUMMY_HASH
+    password_ok = verify_password(password, hashed)
+    if user is None or not password_ok:
         return None
     return user
 

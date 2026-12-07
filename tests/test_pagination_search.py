@@ -193,3 +193,28 @@ async def test_my_applications_pagination(client, employee, make_vacancy):
 async def test_applications_invalid_pagination(client, hr, params):
     resp = await client.get("/applications/", params=params, headers=hr.headers)
     assert resp.status_code == 422
+
+
+async def test_search_by_several_words(client, hr, make_vacancy):
+    await make_vacancy(title="Python backend разработчик")
+    await make_vacancy(title="Python аналитик")
+    resp = await client.get(
+        "/vacancies/", params={"search": "backend  python"}, headers=hr.headers
+    )
+    assert [v["title"] for v in resp.json()] == ["Python backend разработчик"]
+
+
+async def test_link_header(client, hr, make_vacancy):
+    for number in range(5):
+        await make_vacancy(title=f"Вакансия {number}")
+    resp = await client.get(
+        "/vacancies/", params={"limit": 2, "offset": 2}, headers=hr.headers
+    )
+    link = resp.headers["link"]
+    for rel in ("first", "prev", "next", "last"):
+        assert f'rel="{rel}"' in link
+    resp = await client.get(
+        "/vacancies/", params={"limit": 2, "offset": 4}, headers=hr.headers
+    )
+    assert 'rel="next"' not in resp.headers["link"]
+    assert 'rel="prev"' in resp.headers["link"]

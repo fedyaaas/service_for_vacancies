@@ -1,3 +1,4 @@
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -62,6 +63,8 @@ async def root() -> dict[str, str]:
 
 
 @app.get("/health/db", tags=["Служебное"])
-async def check_db(session: SessionDep) -> dict[str, str]:
+async def check_db(session: SessionDep) -> dict[str, str | float]:
+    started = time.perf_counter()
     await session.execute(text("SELECT 1"))
-    return {"database": "ok"}
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    return {"database": "ok", "latency_ms": round(elapsed_ms, 2)}

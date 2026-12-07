@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Skill
@@ -15,7 +15,9 @@ async def get_skill(session: AsyncSession, id_of_skills: int) -> Skill | None:
 
 
 async def get_skill_by_name(session: AsyncSession, name: str) -> Skill | None:
-    return await session.scalar(select(Skill).where(Skill.name == name))
+    return await session.scalar(
+        select(Skill).where(func.lower(Skill.name) == name.lower())
+    )
 
 
 async def create_skill(session: AsyncSession, data: SkillCreate) -> Skill:

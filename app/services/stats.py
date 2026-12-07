@@ -5,34 +5,58 @@ from app.models import Application, ApplicationStatus, User, Vacancy, VacancySta
 from app.schemas.stats import StatsRead, VacancyApplicationsCount
 
 
+def top_k(counts: dict[int, int], k: int) -> list[tuple[int, int]]:
+    # держим отсортированный список из не более чем k лучших, вставляя
+    # каждую вакансию на своё место: O(n·k) вместо сортировки всего за O(n log n)
+    # порядок: больше откликов выше, при равенстве меньший id выше
+    best: list[tuple[int, int]] = []
+    for id_of_vacancies, count in counts.items():
+        position = len(best)
+        while position > 0 and (
+            best[position - 1][1] < count
+            or (
+                best[position - 1][1] == count
+                and best[position - 1][0] > id_of_vacancies
+            )
+        ):
+            position -= 1
+        if position < k:
+            best.insert(position, (id_of_vacancies, count))
+            if len(best) > k:
+                best.pop()
+    return best
+
+
 async def get_stats(session: AsyncSession, top: int = 5) -> StatsRead:
     users_total = await session.scalar(select(func.count()).select_from(User))
-    vacancy_rows = await session.execute(
-        select(Vacancy.status, func.count()).group_by(Vacancy.status)
-    )
-    application_rows = await session.execute(
-        select(Application.status, func.count()).group_by(Application.status)
-    )
     vacancies = {status: 0 for status in VacancyStatus}
-    vacancies.update(dict(vacancy_rows.all()))
+    for status in await session.scalars(select(Vacancy.status)):
+        vacancies[status] += 1
     applications = {status: 0 for status in ApplicationStatus}
-    applications.update(dict(application_rows.all()))
-    count = func.count(Application.id)
-    top_rows = await session.execute(
-        select(Vacancy.id, Vacancy.title, count)
-        .join(Application, Application.vacancy_id == Vacancy.id)
-        .group_by(Vacancy.id)
-        .order_by(count.desc(), Vacancy.id)
-        .limit(top)
-    )
+    per_vacancy: dict[int, int] = {}
+    rows = await session.execute(select(Application.status, Application.vacancy_id))
+    for status, id_of_vacancies in rows:
+        applications[status] += 1
+        per_vacancy[id_of_vacancies] = per_vacancy.get(id_of_vacancies, 0) + 1
+    leaders = top_k(per_vacancy, top)
+    titles: dict[int, str] = {}
+    if leaders:
+        ids_of_vacancies = [id_of_vacancies for id_of_vacancies, _ in leaders]
+        title_rows = await session.execute(
+            select(Vacancy.id, Vacancy.title).where(Vacancy.id.in_(ids_of_vacancies))
+        )
+        for id_of_vacancies, title in title_rows:
+            titles[id_of_vacancies] = title
     return StatsRead(
         users_total=users_total,
         vacancies_by_status=vacancies,
         applications_by_status=applications,
         top_vacancies=[
             VacancyApplicationsCount(
-                vacancy_id=row[0], title=row[1], applications_count=row[2]
+                vacancy_id=id_of_vacancies,
+                title=titles[id_of_vacancies],
+                applications_count=count,
             )
-            for row in top_rows.all()
+            for id_of_vacancies, count in leaders
         ],
     )

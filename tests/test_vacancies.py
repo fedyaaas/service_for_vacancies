@@ -296,3 +296,80 @@ async def test_delete_removes_applications(client, employee, open_vacancy, hr):
     await client.delete(f"/vacancies/{open_vacancy['id']}", headers=hr.headers)
     resp = await client.get("/applications/my", headers=employee.headers)
     assert resp.json() == []
+
+
+async def test_unknown_skill_ids_are_listed(client, hr, department, skills):
+    body = payload(department["id"], skill_ids=[skills[0]["id"], 998, 999])
+    resp = await client.post("/vacancies/", json=body, headers=hr.headers)
+    assert resp.status_code == 404
+    assert "[998, 999]" in resp.json()["detail"]
+
+
+async def test_title_spaces_are_collapsed(client, hr, department):
+    body = payload(department["id"], title="  Аналитик    данных ")
+    resp = await client.post("/vacancies/", json=body, headers=hr.headers)
+    assert resp.status_code == 201
+    assert resp.json()["title"] == "Аналитик данных"
+
+
+async def test_update_with_empty_body(client, hr, make_vacancy):
+    vacancy = await make_vacancy()
+    resp = await client.patch(
+        f"/vacancies/{vacancy['id']}", json={}, headers=hr.headers
+    )
+    assert resp.status_code == 422
+
+
+async def test_open_vacancy_cannot_return_to_draft(client, hr, open_vacancy):
+    resp = await client.patch(
+        f"/vacancies/{open_vacancy['id']}", json={"status": "draft"}, headers=hr.headers
+    )
+    assert resp.status_code == 409
+
+
+async def test_closed_vacancy_can_be_reopened(client, hr, make_vacancy):
+    vacancy = await make_vacancy("closed")
+    resp = await client.patch(
+        f"/vacancies/{vacancy['id']}", json={"status": "open"}, headers=hr.headers
+    )
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "open"
+
+
+async def test_employee_sees_closed_vacancy_after_applying(
+    client, hr, employee, open_vacancy
+):
+    await client.post(
+        "/applications/",
+        json={"vacancy_id": open_vacancy["id"]},
+        headers=employee.headers,
+    )
+    await client.patch(
+        f"/vacancies/{open_vacancy['id']}",
+        json={"status": "closed"},
+        headers=hr.headers,
+    )
+    resp = await client.get(
+        f"/vacancies/{open_vacancy['id']}", headers=employee.headers
+    )
+    assert resp.status_code == 200
+
+
+async def test_closed_vacancy_hidden_without_application(
+    client, employee, make_vacancy
+):
+    vacancy = await make_vacancy("closed")
+    resp = await client.get(f"/vacancies/{vacancy['id']}", headers=employee.headers)
+    assert resp.status_code == 404
+
+
+async def test_update_skills_keeps_unchanged(client, hr, make_vacancy, skills):
+    vacancy = await make_vacancy(ids_of_skills=[skills[0]["id"]])
+    resp = await client.patch(
+        f"/vacancies/{vacancy['id']}",
+        json={"skill_ids": [skills[0]["id"], skills[1]["id"]]},
+        headers=hr.headers,
+    )
+    assert resp.status_code == 200
+    names = sorted(skill["name"] for skill in resp.json()["skills"])
+    assert names == ["Python", "SQL"]

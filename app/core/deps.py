@@ -28,15 +28,18 @@ async def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def require_roles(*roles: UserRole):
+ROLE_LEVEL = {UserRole.EMPLOYEE: 1, UserRole.HR: 2, UserRole.ADMIN: 3}
+
+
+def require_role(minimal: UserRole):
 
     async def checker(user: CurrentUser) -> User:
-        if user.role not in roles:
+        if ROLE_LEVEL[user.role] < ROLE_LEVEL[minimal]:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Недостаточно прав")
         return user
 
     return checker
 
 
-AdminUser = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
-HRUser = Annotated[User, Depends(require_roles(UserRole.HR, UserRole.ADMIN))]
+AdminUser = Annotated[User, Depends(require_role(UserRole.ADMIN))]
+HRUser = Annotated[User, Depends(require_role(UserRole.HR))]

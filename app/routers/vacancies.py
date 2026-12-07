@@ -1,8 +1,8 @@
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
 from app.core.database import SessionDep
 from app.core.deps import CurrentUser, HRUser
-from app.core.pagination import PaginationDep
+from app.core.pagination import PaginationDep, set_page_headers
 from app.models import Skill, UserRole, VacancyStatus
 from app.schemas.vacancy import (
     VacancyCreate,
@@ -23,10 +23,20 @@ async def check_department(session: SessionDep, id_of_departments: int) -> None:
 
 
 async def load_skills(session: SessionDep, ids_of_skills: list[int]) -> list[Skill]:
-    skills = await skill_service.get_skills_by_ids(session, ids_of_skills)
-    if len(skills) != len(set(ids_of_skills)):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Навык не найден")
-    return skills
+    unique_ids: list[int] = []
+    seen: set[int] = set()
+    for id_of_skills in ids_of_skills:
+        if id_of_skills not in seen:
+            seen.add(id_of_skills)
+            unique_ids.append(id_of_skills)
+    found = {
+        skill.id: skill
+        for skill in await skill_service.get_skills_by_ids(session, unique_ids)
+    }
+    missing = [id_of_skills for id_of_skills in unique_ids if id_of_skills not in found]
+    if missing:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Навыки не найдены: {missing}")
+    return [found[id_of_skills] for id_of_skills in unique_ids]
 
 
 @router.get("/", response_model=list[VacancyRead])
@@ -34,6 +44,7 @@ async def list_vacancies(
     session: SessionDep,
     user: CurrentUser,
     page: PaginationDep,
+    request: Request,
     response: Response,
     vacancy_status: VacancyStatus | None = None,
     id_of_departments: int | None = None,
@@ -46,15 +57,14 @@ async def list_vacancies(
     vacancies, total = await service.get_vacancies(
         session, page, vacancy_status, id_of_departments, id_of_skills, search, sort
     )
-    response.headers["X-Total-Count"] = str(total)
+    set_page_headers(request, response, page, total)
     return vacancies
 
 
 @router.get("/{id_of_vacancies}", response_model=VacancyRead)
 async def read_vacancy(id_of_vacancies: int, session: SessionDep, user: CurrentUser):
     vacancy = await service.get_vacancy(session, id_of_vacancies)
-    hidden = user.role == UserRole.EMPLOYEE and vacancy and vacancy.status != "open"
-    if vacancy is None or hidden:
+    if vacancy is None or not await service.can_view(session, user, vacancy):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Вакансия не найдена")
     return vacancy
 
@@ -73,6 +83,13 @@ async def update_vacancy(
     vacancy = await service.get_vacancy(session, id_of_vacancies)
     if vacancy is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Вакансия не найдена")
+    if data.status is not None and not service.can_change_status(
+        vacancy.status, data.status
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Нельзя перевести вакансию из «{vacancy.status}» в «{data.status}»",
+        )
     if data.department_id is not None:
         await check_department(session, data.department_id)
     skills = None

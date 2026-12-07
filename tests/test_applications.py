@@ -230,3 +230,28 @@ async def test_withdraw_unknown(client, employee):
 async def test_withdraw_without_token(client):
     resp = await client.delete("/applications/1")
     assert resp.status_code == 401
+
+
+async def test_cover_letter_is_cleaned(client, employee, open_vacancy):
+    resp = await apply(
+        client,
+        employee,
+        open_vacancy["id"],
+        cover_letter="  Добрый день  \n\n\n\n  Готов к работе  \n  ",
+    )
+    assert resp.status_code == 201
+    assert resp.json()["cover_letter"] == "Добрый день\n\nГотов к работе"
+
+
+async def test_blank_cover_letter_becomes_none(client, employee, open_vacancy):
+    resp = await apply(client, employee, open_vacancy["id"], cover_letter=" \n  ")
+    assert resp.status_code == 201
+    assert resp.json()["cover_letter"] is None
+
+
+async def test_cannot_set_same_status_twice(client, hr, employee, open_vacancy):
+    application = (await apply(client, employee, open_vacancy["id"])).json()
+    url = f"/applications/{application['id']}/status"
+    await client.patch(url, json={"status": "in_review"}, headers=hr.headers)
+    resp = await client.patch(url, json={"status": "in_review"}, headers=hr.headers)
+    assert resp.status_code == 409

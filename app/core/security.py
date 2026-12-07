@@ -28,4 +28,12 @@ def decode_access_token(token: str) -> int | None:
         payload = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
     except jwt.PyJWTError:
         return None
-    return int(payload["sub"])
+    sub = payload.get("sub")
+    if not isinstance(sub, str) or not sub:
+        return None
+    id_of_users = 0
+    for char in sub:
+        if char < "0" or char > "9":
+            return None
+        id_of_users = id_of_users * 10 + (ord(char) - ord("0"))
+    return id_of_users if id_of_users > 0 else None

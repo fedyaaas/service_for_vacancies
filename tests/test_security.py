@@ -1,5 +1,9 @@
+import jwt
+import pytest
+
 from app.core.config import settings
 from app.core.security import (
+    ALGORITHM,
     create_access_token,
     decode_access_token,
     hash_password,
@@ -37,3 +41,14 @@ def test_token_with_wrong_secret(monkeypatch):
 def test_expired_token(monkeypatch):
     monkeypatch.setattr(settings, "access_token_expire_minutes", -1)
     assert decode_access_token(create_access_token(1)) is None
+
+
+def make_raw_token(payload: dict) -> str:
+    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+
+
+@pytest.mark.parametrize(
+    "payload", [{}, {"sub": ""}, {"sub": "abc"}, {"sub": "12a"}, {"sub": "0"}]
+)
+def test_token_with_bad_subject(payload):
+    assert decode_access_token(make_raw_token(payload)) is None

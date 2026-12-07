@@ -2,6 +2,7 @@ import logging
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
+from pydantic import ValidationError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
@@ -56,13 +57,35 @@ async def get_notifications(
     redis: Redis, id_of_users: int, page: Pagination
 ) -> tuple[list[NotificationRead], int]:
     key = channel(id_of_users)
-    items = await redis.lrange(key, page.offset, page.offset + page.limit - 1)
-    total = await redis.llen(key)
-    return [NotificationRead.model_validate_json(item) for item in items], total
+    # список и его длина читаются за одно обращение к Redis и не расходятся
+    async with redis.pipeline(transaction=True) as pipe:
+        pipe.lrange(key, page.offset, page.offset + page.limit - 1)
+        pipe.llen(key)
+        items, total = await pipe.execute()
+    notifications = []
+    for item in items:
+        try:
+            notifications.append(NotificationRead.model_validate_json(item))
+        except ValidationError:
+            logger.warning(
+                "Пропущено повреждённое уведомление пользователя %s", id_of_users
+            )
+    return notifications, total
 
 
 async def clear_notifications(redis: Redis, id_of_users: int) -> None:
     await redis.delete(channel(id_of_users))
+
+
+def format_sse(data: str, event_id: int | None = None) -> str:
+    # каждая строка данных идёт отдельной строкой data:, иначе браузер
+    # оборвёт сообщение на первом переводе строки
+    lines = []
+    if event_id is not None:
+        lines.append(f"id: {event_id}")
+    for line in data.split("\n"):
+        lines.append(f"data: {line}")
+    return "\n".join(lines) + "\n\n"
 
 
 async def event_stream(
@@ -74,6 +97,7 @@ async def event_stream(
     await pubsub.get_message(timeout=5)
     try:
         yield ": connected\n\n"
+        event_id = 0
         while True:
             message = await pubsub.get_message(
                 ignore_subscribe_messages=True, timeout=ping_seconds
@@ -81,7 +105,8 @@ async def event_stream(
             if message is None:
                 yield ": ping\n\n"
             else:
-                yield f"data: {message['data']}\n\n"
+                event_id += 1
+                yield format_sse(message["data"], event_id)
     finally:
         await pubsub.unsubscribe(name)
         await pubsub.aclose()

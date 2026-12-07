@@ -146,7 +146,7 @@ async def test_event_stream_delivers_published_notification(redis_client):
     assert await anext(stream) == ": connected\n\n"
     await notify(redis_client, 7, NotificationType.NEW_APPLICATION, "Привет", 1, 2)
     chunk = await asyncio.wait_for(anext(stream), 5)
-    assert chunk.startswith("data: ")
+    assert chunk.startswith("id: 1\ndata: ")
     assert "Привет" in chunk
     await stream.aclose()
 

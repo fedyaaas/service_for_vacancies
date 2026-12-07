@@ -109,3 +109,21 @@ async def test_delete_skill_removes_it_from_vacancy(
     await client.delete(f"/skills/{skills[0]['id']}", headers=admin.headers)
     resp = await client.get(f"/vacancies/{vacancy['id']}", headers=hr.headers)
     assert [skill["name"] for skill in resp.json()["skills"]] == ["SQL"]
+
+
+async def test_create_duplicate_in_other_case(client, admin, skills):
+    resp = await client.post("/skills/", json={"name": "python"}, headers=admin.headers)
+    assert resp.status_code == 409
+
+
+async def test_name_spaces_are_collapsed(client, admin):
+    resp = await client.post(
+        "/skills/", json={"name": "  Machine    learning "}, headers=admin.headers
+    )
+    assert resp.status_code == 201
+    assert resp.json()["name"] == "Machine learning"
+
+
+async def test_name_of_only_spaces(client, admin):
+    resp = await client.post("/skills/", json={"name": "   "}, headers=admin.headers)
+    assert resp.status_code == 422

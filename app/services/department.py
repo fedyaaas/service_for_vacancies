@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Department
@@ -17,7 +17,9 @@ async def get_department(
 
 
 async def get_department_by_name(session: AsyncSession, name: str) -> Department | None:
-    return await session.scalar(select(Department).where(Department.name == name))
+    return await session.scalar(
+        select(Department).where(func.lower(Department.name) == name.lower())
+    )
 
 
 async def create_department(

@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from sqlalchemy.exc import IntegrityError
 
 from app.core.database import SessionDep
 from app.core.deps import CurrentUser, HRUser
-from app.core.pagination import PaginationDep
+from app.core.pagination import PaginationDep, set_page_headers
 from app.core.redis import RedisDep
 from app.models import ApplicationStatus, VacancyStatus
 from app.schemas.application import (
@@ -16,7 +17,6 @@ from app.services import notification as notification_service
 from app.services import vacancy as vacancy_service
 
 router = APIRouter(prefix="/applications", tags=["Отклики"])
-FINAL_STATUSES = {ApplicationStatus.ACCEPTED, ApplicationStatus.REJECTED}
 
 
 @router.post("/", response_model=ApplicationRead, status_code=status.HTTP_201_CREATED)
@@ -32,7 +32,15 @@ async def apply(
         )
     if await service.get_user_application(session, data.vacancy_id, user.id):
         raise HTTPException(status.HTTP_409_CONFLICT, "Вы уже откликнулись на вакансию")
-    application = await service.create_application(session, data, user.id)
+    try:
+        application = await service.create_application(session, data, user.id)
+    except IntegrityError:
+        # два одновременных запроса: оба прошли проверку выше,
+        # второй упирается в уникальный ключ (vacancy_id, user_id)
+        await session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Вы уже откликнулись на вакансию"
+        ) from None
     await notification_service.notify(
         redis,
         vacancy.created_by_id,
@@ -46,12 +54,16 @@ async def apply(
 
 @router.get("/my", response_model=list[ApplicationRead])
 async def my_applications(
-    session: SessionDep, user: CurrentUser, page: PaginationDep, response: Response
+    session: SessionDep,
+    user: CurrentUser,
+    page: PaginationDep,
+    request: Request,
+    response: Response,
 ):
     applications, total = await service.get_applications(
         session, page, id_of_users=user.id
     )
-    response.headers["X-Total-Count"] = str(total)
+    set_page_headers(request, response, page, total)
     return applications
 
 
@@ -60,13 +72,14 @@ async def list_applications(
     session: SessionDep,
     _: HRUser,
     page: PaginationDep,
+    request: Request,
     response: Response,
     id_of_vacancies: int | None = None,
 ):
     applications, total = await service.get_applications(
         session, page, id_of_vacancies=id_of_vacancies
     )
-    response.headers["X-Total-Count"] = str(total)
+    set_page_headers(request, response, page, total)
     return applications
 
 
@@ -81,11 +94,16 @@ async def change_status(
     application = await service.get_application(session, id_of_applications)
     if application is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Отклик не найден")
-    if application.status in FINAL_STATUSES:
+    if application.status in service.FINAL_STATUSES:
         raise HTTPException(status.HTTP_409_CONFLICT, "Отклик уже рассмотрен")
     if data.status == ApplicationStatus.SUBMITTED:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "Нельзя вернуть статус «подан»"
+        )
+    if not service.can_change_status(application.status, data.status):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Нельзя перевести отклик из «{application.status}» в «{data.status}»",
         )
     updated = await service.set_status(session, application, data.status)
     vacancy = await vacancy_service.get_vacancy(session, updated.vacancy_id)

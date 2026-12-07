@@ -5,6 +5,27 @@ from app.core.pagination import Pagination
 from app.models import Application, ApplicationStatus
 from app.schemas.application import ApplicationCreate
 
+STATUS_TRANSITIONS = {
+    ApplicationStatus.SUBMITTED: {
+        ApplicationStatus.IN_REVIEW,
+        ApplicationStatus.ACCEPTED,
+        ApplicationStatus.REJECTED,
+    },
+    ApplicationStatus.IN_REVIEW: {
+        ApplicationStatus.ACCEPTED,
+        ApplicationStatus.REJECTED,
+    },
+    ApplicationStatus.ACCEPTED: set(),
+    ApplicationStatus.REJECTED: set(),
+}
+FINAL_STATUSES = {
+    status for status, allowed in STATUS_TRANSITIONS.items() if not allowed
+}
+
+
+def can_change_status(current: ApplicationStatus, new: ApplicationStatus) -> bool:
+    return new in STATUS_TRANSITIONS[current]
+
 
 async def get_application(
     session: AsyncSession, id_of_applications: int

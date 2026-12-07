@@ -1,5 +1,7 @@
 import pytest
 
+from app.models import UserRole
+
 
 async def test_list_users_admin(client, admin, employee):
     resp = await client.get("/users/", headers=admin.headers)
@@ -62,3 +64,19 @@ async def test_change_role_forbidden_for_employee(client, employee):
         f"/users/{employee.id}/role", json={"role": "admin"}, headers=employee.headers
     )
     assert resp.status_code == 403
+
+
+async def test_cannot_demote_last_admin(client, admin):
+    resp = await client.patch(
+        f"/users/{admin.id}/role", json={"role": "employee"}, headers=admin.headers
+    )
+    assert resp.status_code == 409
+
+
+async def test_admin_can_step_down_if_another_admin_exists(client, admin, make_account):
+    await make_account(UserRole.ADMIN)
+    resp = await client.patch(
+        f"/users/{admin.id}/role", json={"role": "hr"}, headers=admin.headers
+    )
+    assert resp.status_code == 200
+    assert resp.json()["role"] == "hr"

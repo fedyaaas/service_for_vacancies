@@ -1,12 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import StreamingResponse
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core.deps import CurrentUser
-from app.core.pagination import PaginationDep
+from app.core.pagination import PaginationDep, set_page_headers
 from app.core.redis import RedisDep
 from app.schemas.notification import NotificationRead
 from app.services import notification as service
@@ -27,7 +27,11 @@ ActiveRedis = Annotated[Redis, Depends(require_redis)]
 
 @router.get("/", response_model=list[NotificationRead])
 async def list_notifications(
-    user: CurrentUser, redis: ActiveRedis, page: PaginationDep, response: Response
+    user: CurrentUser,
+    redis: ActiveRedis,
+    page: PaginationDep,
+    request: Request,
+    response: Response,
 ):
     try:
         items, total = await service.get_notifications(redis, user.id, page)
@@ -35,7 +39,7 @@ async def list_notifications(
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Redis недоступен"
         ) from None
-    response.headers["X-Total-Count"] = str(total)
+    set_page_headers(request, response, page, total)
     return items
 
 
